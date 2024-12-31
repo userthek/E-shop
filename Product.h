@@ -122,6 +122,7 @@ class Product {
               << "Price per unit: " << price << " \u20AC\n"  // Unicode for €
               << "Total units available: " << remain << "\n";
   }
+  void setDiscount(double discountedPrice) { price = discountedPrice; }
   string getTitle() const { return title; }
   string getDescription() const { return description; }
   string getCategory() const { return category; }

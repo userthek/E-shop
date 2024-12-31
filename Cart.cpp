@@ -12,17 +12,31 @@
  * @param quantity The quantity of the product to be added.
  */
 void Cart::addItem(const Product& product, int quantity) {
+    //check if the product already exists in the cart
     if (items.find(product.getTitle()) != items.end()) {
+        //if found, increment the quantity of the existing product
         items[product.getTitle()].second += quantity;
     } else {
+        //if not found, add the product to the cart with the specified quantity
         items[product.getTitle()] = {product, quantity};
     }
-    std::cout << "Added " << quantity << " of " << product.getTitle() << " to the cart.\n";
 }
 
+
+/**
+ * @brief Removes an item from the cart based on the product title.
+ * 
+ * @param productTitle The title of the product to be removed from the cart.
+ * @return void
+ * 
+ * This function attempts to remove an item from the cart by its title. 
+ * If the item is found and removed, a message is printed to the console 
+ * indicating the item has been removed. If the item is not found, a 
+ * message is printed indicating that the product was not found in the cart.
+ */
 void Cart::removeItem(const std::string& productTitle) {
     if (items.erase(productTitle)) {
-        std::cout << "Removed " << productTitle << " from the cart.\n";
+        std::cout << "Removed " << productTitle << " from your cart.\n";
     } else {
         std::cout << "Product not found in the cart.\n";
     }
@@ -41,7 +55,12 @@ void Cart::removeItem(const std::string& productTitle) {
  */
 void Cart::updateItemQuantity(const std::string& productTitle, int newQuantity) {
     auto it = items.find(productTitle);
+    int remain =  items[it->first].first.getRemain();
     if (it != items.end()) {
+        if (newQuantity > remain) {
+            std::cout << "Only " << remain << " units available. Updating quantity to " << remain << ".\n";
+            newQuantity = remain;
+        }
         if (newQuantity <= 0) {
             items.erase(it);
             std::cout << "Removed " << productTitle << " from the cart (quantity set to 0).\n";
@@ -72,10 +91,19 @@ void Cart::printCart() const {
         totalCost += product.getPrice() * quantity;
     }
     std::cout << "---CART END---\n";
-    std::cout << "Total Cost: " << std::fixed << std::setprecision(2) << totalCost << " €\n";
+    std::cout << "Total Cost: " << std::fixed << std::setprecision(2) << totalCost << "\n";
 }
+
+/**
+ * @brief Calculates the total cost of all items in the cart and clears the cart.
+ *
+ * This function iterates through all items in the cart, checks if there is sufficient stock for each item,
+ * and calculates the total cost based on the price and quantity of each item. If there is insufficient stock
+ * for an item, it prints a message and skips that item. After calculating the total cost, it clears the cart.
+ *
+ * @return The total cost of all items in the cart.
+ */
 
 const std::map<std::string, std::pair<Product, int>>& Cart::getItems() const {
     return items;
 }
-

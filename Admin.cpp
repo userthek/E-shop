@@ -7,24 +7,20 @@
 #include "User.h"
 #include "Admin.h"
 #include "Cart.h"
+
+using namespace std;
 /**
- * @brief Inserts a new product into the products file.
- *
- * This function first checks if the product already exists in the file.
- * If the product exists, it aborts the insertion and prints an error message.
- * If the product does not exist, it appends the product details to the file.
- *
+ * @brief Inserts a new product into the specified file if it does not already exist.
+ * 
+ * This function first searches for existing products with the same title, category, 
+ * and subcategory in the specified file. If a matching product is found, the insertion 
+ * is aborted and an error message is displayed. If no matching product is found, the 
+ * new product is appended to the file.
+ * 
  * @param product The product to be inserted.
- *
- * @note The product details are written to "files/products.txt".
- * @note The function assumes that the product details are separated by " @ " in the file.
- *
- * @warning If the file cannot be opened, an error message is printed and the function returns.
- * @warning If the product already exists, an error message is printed and the function returns.
+ * @param filename The name of the file where the product will be inserted.
  */
 void Admin::insert(Product& product, const std::string& filename) {
-  // const std::string filename = "files/products.txt";
-  // we need to check first if the product already exists
   std::vector<Product> existingProducts =
       product.searchProducts(product.getTitle(), product.getCategory(), product.getSubCategory(), filename, "");
   if (!existingProducts.empty()) {
@@ -46,46 +42,41 @@ void Admin::insert(Product& product, const std::string& filename) {
   return;
   }
 
+
 /**
- * @brief Edits a specific field of a product in the products file.
+ * @brief Edits a specific field of a product in the given file.
  *
- * This function searches for a product by its title in the "files/products.txt" file,
- * and updates the specified field with a new value. The fields that can be edited are:
- * "title", "description", "category", "subcategory", "price", "unit", and "remain".
+ * This function searches for a product by its title in the specified file,
+ * and updates the specified field with a new value provided by the user.
  *
  * @param productTitle The title of the product to be edited.
- * @param fieldToEdit The field of the product to be edited. Valid values are:
- *                    "title", "description", "category", "subcategory", "price", "unit", "remain".
- * @param newValue The new value to be assigned to the specified field.
- *
- * @note The function trims leading and trailing whitespaces from the input values.
- *
- * @throws std::invalid_argument If the new value for "price" or "remain" is not a valid number.
- *
- * @return void
+ * @param fieldToEdit The field number to be edited:
+ *                    0 - Subcategory
+ *                    1 - Title
+ *                    2 - Description
+ *                    3 - Category
+ *                    4 - Price
+ *                    5 - Remain
+ * @param filename The name of the file containing the product information.
  */
 void Admin::edit(const std::string& productTitle, const int& fieldToEdit,
                  const std::string& filename) {
   std::vector<std::string> lines;  // vector to store the lines of the file
   std::string line;                // string to store the current line
-  // const std::string filename = "files/products.txt";
-  std::ifstream file(filename);
-
+  std::ifstream file(filename);    // open the file for reading
+  // check if the file is open successfully
   if (!file.is_open()) {
     std::cerr << "Error: Could not open file " << filename << std::endl;
     return;
   }
-  // from now on we start to process each line of the file
-  bool productFound = false;
-
+  bool productFound = false;  // flag to check if the product was found
+  // read each line of the file
   while (std::getline(file, line)) {
-    std::stringstream ss(line);  // we use a stringstream to process the line to allow sequential
-                                 // extraction of fields
-    std::string title, description, category, subcategory, priceStr, unit,
-        remainStr;  // based on the categories of the product
-
+    std::stringstream ss(line);  // use stringstream to process the line field by field
+    std::string title, description, category, subcategory, priceStr, unit, remainStr;
+    // extract each field of the product
     std::getline(ss, title, '@');
-    title = trim(title);  // we use the trim function to remove leading and trailing whitespaces
+    title = trim(title);  // remove leading and trailing whitespaces
     std::getline(ss, description, '@');
     description = trim(description);
     std::getline(ss, category, '@');
@@ -98,194 +89,164 @@ void Admin::edit(const std::string& productTitle, const int& fieldToEdit,
     unit = trim(unit);
     std::getline(ss, remainStr, '@');
     remainStr = trim(remainStr);
-    // finding the product to edit
+    // check if the current product matches the title to be edited
     if (title == trim(productTitle)) {
-      productFound = true;
-
-        std::string newValue;
-      if (fieldToEdit == 1){
+      productFound = true;  // set flag to true if product is found
+      std::string newValue;
+      // handle field update based on user input
+      if (fieldToEdit == 1) {
         std::cout << "Enter new title: ";
-        std::cin.ignore();
+        std::cin.ignore();  // ignore any leftover input
         std::getline(std::cin, newValue);
-        title = trim(newValue);
-      }
-      else if (fieldToEdit == 2){
+        title = trim(newValue);  // update the title
+      } else if (fieldToEdit == 2) {
         std::cout << "Enter new description: ";
         std::cin.ignore();
         std::getline(std::cin, newValue);
-        description = trim(newValue);
-      }
-      else if (fieldToEdit == 3){
+        description = trim(newValue);  // update the description
+      } else if (fieldToEdit == 3) {
         std::cout << "Enter new category: ";
         std::cin.ignore();
         std::getline(std::cin, newValue);
-        
-        category = trim(newValue);
-      }
-      else if (fieldToEdit == 0){
+        category = trim(newValue);  // update the category
+      } else if (fieldToEdit == 0) {
         std::cout << "Enter new subcategory: ";
-        // std::cin.ignore();
         std::getline(std::cin, newValue);
-        subcategory = trim(newValue);
-      }
-      else if (fieldToEdit == 4) {
-        // Attempt to convert the trimmed string 'newValue' to a double
+        subcategory = trim(newValue);  // update the subcategory
+      } else if (fieldToEdit == 4) {
         double newPrice;
+        // validate and accept a new price from the user
         while (true) {
           std::cout << "\033[33mEnter new price: \033[0m";
           if (std::cin >> newPrice) {
             break;
           }
-          std::cin.clear();
+          std::cin.clear();  // clear input if invalid
           std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
           std::cerr << "\033[31mInvalid input. Please enter a valid price: \033[0m";
         }
-        // Convert the double 'newPrice' back to a string and assign it to 'priceStr'
         std::ostringstream oss;
-        // Format the new price to 2 decimal places and convert it to a string
-        oss << std::fixed << std::setprecision(2) << newPrice;
-        priceStr = oss.str();
-      }
-      // else if (fieldToEdit == 6) unit = trim(newValue);
-      else if (fieldToEdit == 5) {
+        oss << std::fixed << std::setprecision(2) << newPrice;  // format price to 2 decimals
+        priceStr = oss.str();  // update the price
+      } else if (fieldToEdit == 5) {
         int newRemain;
+        // validate and accept a new remain quantity
         while (true) {
           std::cout << "\033[33mEnter new remain: \033[0m";
           if (std::cin >> newRemain) {
             break;
           }
-          std::cin.clear();
+          std::cin.clear();  // clear input if invalid
           std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
           std::cerr << "\033[31mInvalid input. Please enter a valid remain: \033[0m";
         }
-        remainStr = std::to_string(newRemain);
+        remainStr = std::to_string(newRemain);  // update the remain quantity
       }
-      // reconstructing the line with the updated values
+      // reconstruct the updated line with modified fields
       line = title + " @ " + description + " @ " + category + " @ " + subcategory + " @ " +
              priceStr + " @ " + unit + " @ " + remainStr;
     }
-    // adding the(possibly updated) line to the vector
+    // add the line (updated or unchanged) to the vector
     lines.push_back(line);
   }
-  file.close();
-  // given name not found
+  file.close();  // close the input file
+
+  // handle case where the product was not found
   if (!productFound) {
     std::cerr << "Error: Product with title \"" << productTitle << "\" not found." << std::endl;
     return;
   }
-  // writing the updated lines to the file
+  // open the file for writing the updated lines
   std::ofstream outFile(filename);
   if (!outFile.is_open()) {
     std::cerr << "Error: Could not write to file " << filename << std::endl;
     return;
   }
-
+  // write each updated line to the file
   for (const auto& updatedLine : lines) {
     outFile << updatedLine << std::endl;
   }
-
-  outFile.close();
+  outFile.close();  // close the output file
   std::cout << "Product \"" << productTitle << "\" updated successfully!" << std::endl;
 }
 
+
+
 /**
- * @brief Removes a product from the product list based on the given title.
+ * @brief Removes a product from the specified file based on the product title.
  *
- * This function reads the product list from a file, searches for the product
- * with the specified title, and removes it if found. The updated product list
- * is then written back to the file.
+ * This function searches for a product with the given title in the specified file.
+ * If the product is found, it is removed from the file. If the product is not found,
+ * an error message is displayed.
  *
  * @param productTitle The title of the product to be removed.
- *
- * The product list is stored in a file named "files/products.txt". Each product
- * is expected to be on a separate line, with the title and other details separated
- * by an '@' character.
- *
- * If the product is found and removed successfully, a success message is printed
- * to the standard output. If the product is not found, an error message is printed.
- * If there are any issues opening or writing to the file, appropriate error messages
- * are printed.
+ * @param filename The path to the file containing the list of products.
  */
 void Admin::remove(const std::string& productTitle, const std::string& filename) {
-  // const std::string filename = "files/products.txt";
-  std::vector<std::string> lines;
-  std::ifstream file(filename);
+  std::vector<std::string> lines; //vector to store the lines of the file
+  std::ifstream file(filename); //open the file for reading
   if (!file.is_open()) {
     std::cerr << "Error: Could not open file " << filename << std::endl;
-    return;
+    return; //exit if the file cannot be opened
   }
-
-  bool productFound = false;
-  std::string line;
-  while (std::getline(file, line)) {
-    std::stringstream ss(line);
-    std::string title;
-    std::getline(ss, title, '@');
-    if (trim(title) == productTitle) {
-      productFound = true;
+  bool productFound = false; //flag to track if the product is found
+  std::string line; //variable to store the current line
+  while (std::getline(file, line)) { //read each line from the file
+    std::stringstream ss(line); //use stringstream to process the line
+    std::string title; //variable to store the product title
+    std::getline(ss, title, '@'); //extract the product title
+    if (trim(title) == productTitle) { //check if the title matches the target product
+      productFound = true; //set the flag to true if the product is found
     } else {
-      lines.push_back(line);
+      lines.push_back(line); //add the line to the vector if it does not match the target product
     }
   }
-  file.close();
-
+  file.close(); //close the input file
   if (!productFound) {
     std::cerr << "Error: Product \"" << productTitle << "\" not found." << std::endl;
-    return;
+    return; //exit if the product is not found
   }
-
-  std::ofstream outFile(filename);
+  std::ofstream outFile(filename); //open the file for writing the updated lines
   if (!outFile.is_open()) {
     std::cerr << "Error: Could not write to file " << filename << std::endl;
-    return;
+    return; //exit if the file cannot be opened for writing
   }
-
-  for (const auto& updatedLine : lines) {
+  for (const auto& updatedLine : lines) { //write each updated line to the file
     outFile << updatedLine << std::endl;
   }
-
-  outFile.close();
+  outFile.close(); //close the output file
   std::cout << "Product \"" << productTitle << "\" removed successfully!" << std::endl;
 }
 
+
+
 /**
- * @brief Displays a list of unavailable products.
+ * @brief Displays all unavailable products from the specified file.
  *
- * This function reads product information from a file and prints the titles of products
- * that are unavailable (i.e., have a remaining quantity of 0). The product information
- * is expected to be stored in a file named "files/products.txt" with each product's details
- * separated by the '@' character.
+ * This function reads product data from the specified file and displays the titles
+ * of all products that are currently unavailable (i.e., have a remaining quantity of 0).
  *
- * The function handles the following fields for each product:
- * - Title
- * - Description
- * - Category
- * - Subcategory
- * - Price
- * - Unit
- * - Remaining quantity
- *
- * If the file cannot be opened, an error message is printed to the standard error output.
+ * @param filename The path to the file containing the product data.
  */
 void Admin::showUnavailableProducts(const std::string& filename) {
-  // const std::string filename = "files/products.txt";
-  std::ifstream file(filename);
+  std::ifstream file(filename); //open the file for reading
   if (!file.is_open()) {
     std::cerr << "Error: Could not open file " << filename << std::endl;
-    return;
+    return; //exit if the file cannot be opened
   }
 
-  std::cout << "\n--- Unavailable Products ---\n";
-  std::string line;
-  while (std::getline(file, line)) {
+  std::cout << "\n--- Unavailable Products ---\n"; //header for unavailable products
+  std::string line; //variable to store each line from the file
+  while (std::getline(file, line)) { //read each line from the file
     if (line.empty()) {
-      continue;
+      continue; //skip empty lines
     }
-    std::stringstream ss(line);
+    std::stringstream ss(line); //use stringstream to process the line
     std::string title, description, category, subcategory, priceStr, unit, remainStr;
 
+    //extract product details from the line
     std::getline(ss, title, '@');
-    title = trim(title);  // we use the trim function to remove leading and trailing whitespaces
+    title = trim(title); //trim leading and trailing whitespaces
     std::getline(ss, description, '@');
     description = trim(description);
     std::getline(ss, category, '@');
@@ -299,12 +260,13 @@ void Admin::showUnavailableProducts(const std::string& filename) {
     std::getline(ss, remainStr, '@');
     remainStr = trim(remainStr);
 
-    if (std::stoi(remainStr) == 0) {
-      std::cout << "- " << trim(title) << std::endl;
+    if (std::stoi(remainStr) == 0) { //check if the product is unavailable (remain == 0)
+      std::cout << "- " << trim(title) << std::endl; //display the title of unavailable product
     }
   }
-  file.close();
+  file.close(); //close the file after processing
 }
+
 
 /**
  * @brief Displays the top 5 products based on the number of sales.
@@ -330,47 +292,75 @@ void Admin::showUnavailableProducts(const std::string& filename) {
  *
  * If the orders file cannot be opened, an error message will be printed to the standard error.
  */
-void Admin::showTopProducts(const std::string& ordersFile, const std::string& productsFile) {
-  std::map<std::string, int> productCounts;
-
-  std::ifstream orders(ordersFile);
-  if (!orders.is_open()) {
-    std::cerr << "Error: Could not open file " << ordersFile << std::endl;
-    return;
+void Admin::showTopProducts(const std::string& usersFile, const std::string& productsFile) {
+  std::map<std::string, int> productCounts; //map to store product titles and their sales counts
+  std::vector<std::string> Usernames; //vector to store usernames of customers
+  std::ifstream users(usersFile); //open the file containing user information
+  if (!users.is_open()) {
+    std::cerr << "Error: Could not open file " << usersFile << std::endl;
+    return; //exit if the file cannot be opened
   }
 
-  std::string line;
-  while (std::getline(orders, line)) {
-    if (line.find("---CART") != std::string::npos) continue;  // Skip cart headers
-    std::stringstream ss(line);
-    std::string quantity, title;
-    std::getline(ss, quantity, ' ');
-    std::getline(ss, title);
-    productCounts[trim(title)] += std::stoi(quantity);
+  std::string line; //variable to store each line of the file
+  while (std::getline(users, line)) { //read each line from the users file
+    if (line[line.length() - 1] == '0') { //check if the user is a customer (last character is '0')
+      std::stringstream ss(line); //use stringstream to process the line
+      std::string username; //variable to store the username
+      std::getline(ss, username, ','); //extract the username
+      Usernames.push_back(username); //add the username to the vector
+    }
   }
-  orders.close();
+
+  std::vector<std::string>::iterator it = Usernames.begin(); //iterator for customer usernames
+  while (it != Usernames.end()) { //iterate through the usernames
+    string username = *it; //get the current username
+    std::ifstream file("files/order_history/" + username + "_history.txt"); //open the user's order history file
+    if (!file.is_open()) {
+      it = Usernames.erase(it); //remove username if the file cannot be opened
+      continue;
+    }
+
+    //process the order history file
+    while (std::getline(file, line)) { 
+      if (line.find("---CART") != std::string::npos) continue; //skip cart headers
+      if (line.find("Total Cost") != std::string::npos) continue; //skip total cost lines
+      std::stringstream ss(line); //use stringstream to process the line
+      std::string quantity, title; //variables to store product quantity and title
+      std::getline(ss, quantity, ' '); //extract the quantity
+      std::getline(ss, title); //extract the product title
+      productCounts[trim(title)] += std::stoi(quantity); //increment the count for the product
+    }
+    it = Usernames.erase(it); //remove username after processing
+    file.close(); //close the user's order history file
+  }
+
+  users.close(); //close the users file
+  //convert the map to a vector of pairs for sorting
   std::vector<std::pair<std::string, int>> sortedProducts(productCounts.begin(),
                                                           productCounts.end());
+  //sort the products by their sales counts in descending order
   std::sort(sortedProducts.begin(), sortedProducts.end(),
             [](auto& a, auto& b) { return a.second > b.second; });
 
-  std::cout << "\n--- Top 5 Products ---\n";
-  for (size_t i = 0; i < std::min<size_t>(5, sortedProducts.size()); ++i) {
-    std::cout << sortedProducts[i].first << " (Sold: " << sortedProducts[i].second << ")\n";
+  std::cout << "\n--- Top 5 Products ---\n"; //header for the top products
+  for (size_t i = 0; i < std::min<size_t>(5, sortedProducts.size()); ++i) { //display up to 5 products
+    std::cout << sortedProducts[i].first << " (Sold: " << sortedProducts[i].second << ")\n"; //output product title and sales count
   }
 }
 
+
 /**
- * @brief Displays the admin menu and handles user input for various product management operations.
+ * @brief Displays the admin menu and handles user input for various administrative tasks.
  *
- * This function presents a menu to the admin user with options to add, edit, remove, search,
- * and display products. It also provides options to show unavailable products and the top 5
- * products. The function runs in a loop until the user chooses to exit.
+ * This function presents a menu to the admin user, allowing them to perform tasks such as adding,
+ * editing, removing, and searching for products, as well as viewing unavailable products and the top 5 products.
+ * The function loops until the user chooses to exit or logout.
  *
  * @param productsFile The file path to the products data file.
- * @param ordersFile The file path to the orders data file.
- *
- * Menu Options:
+ * @param categoriesFile The file path to the categories data file.
+ * @param usersFile The file path to the users data file.
+ * @return int Returns 0 if the user chooses to exit, and 1 if the user chooses to logout.
+ *  * Menu Options:
  * 1. Add Product: Prompts the user to enter product details and adds the product to the system.
  * 2. Edit Product: Prompts the user to enter the product title, the field to edit, and the new
  * value, then updates the product.
@@ -380,9 +370,10 @@ void Admin::showTopProducts(const std::string& ordersFile, const std::string& pr
  * 5. Show Unavailable Products: Displays a list of products that are currently unavailable.
  * 6. Show Top 5 Products: Displays the top 5 products based on order data.
  * 7. Exit: Exits the menu.
+ * 8. Logout: Logs out the admin user and returns to the login screen.
  */
-void Admin::displayMenu(const std::string& productsFile, const std::string& ordersFile,
-                        const std::string& filename) {
+int Admin::displayMenu(const std::string& productsFile, const std::string& categoriesFile,
+                        const std::string& usersFile) {
   int choice;
   do {
     std::cout << "\n--- Admin Menu ---\n"
@@ -393,6 +384,7 @@ void Admin::displayMenu(const std::string& productsFile, const std::string& orde
               << "5. Show Unavailable Products\n"
               << "6. Show Top 5 Products\n"
               << "7. Exit\n"
+              << "8. Logout\n"
               << "Enter your choice: ";
     std::cin >> choice;
 
@@ -412,7 +404,7 @@ void Admin::displayMenu(const std::string& productsFile, const std::string& orde
         std::ifstream file(filename);                
         if (!file.is_open()) {                    
           std::cerr << "Error: Could not open file " << filename << std::endl;                    
-            return;               
+            return 0;               
         }                
           std::string line;               
           std::vector<std::string> categories;
@@ -437,7 +429,7 @@ void Admin::displayMenu(const std::string& productsFile, const std::string& orde
           std::ifstream subcategoryFile(filename);
           if (!subcategoryFile.is_open()) {
               std::cerr << "Error: Could not open file " << filename << std::endl;
-              return;
+              return 0;
           }
           std::vector<std::string> subcategories_vec;
           while (getline(subcategoryFile, line)) {
@@ -525,7 +517,6 @@ void Admin::displayMenu(const std::string& productsFile, const std::string& orde
         break;
       }
       case 4: {
-        std::string categoriesFile = "files/categories.txt";
         std::cout << "Product Search Options:\n";
         std::cout << "1. Search for a specific product (by title).\n";
         std::cout << "2. View the products of a specific category.\n";
@@ -613,11 +604,16 @@ void Admin::displayMenu(const std::string& productsFile, const std::string& orde
       }
       case 6: {
         // Show Top 5 Products
-        showTopProducts("order_history/user1_history.txt", productsFile);
+        showTopProducts(usersFile, productsFile);
         break;
       }
       case 7:
         std::cout << "Goodbye!" << std::endl;
+        return 0;
+        break;
+      case 8:
+        std::cout << "Logged out successfully." << std::endl;
+        return 1;
         break;
       default:
         if (std::cin.fail()) {
@@ -629,4 +625,5 @@ void Admin::displayMenu(const std::string& productsFile, const std::string& orde
         break;
     }
   } while (choice != 7);
+  return 0;
 }
