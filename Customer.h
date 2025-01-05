@@ -29,6 +29,9 @@ class Customer : public User {
   void viewOrderHistory() const;
   bool deservesDiscount(const string& productCategory, int productQuantity);
   int countProductInHistory(const std::string& productTitle, const std::string& historyFilename) const;
+  std::string getFavoriteProduct() const;
+  bool isFaithful() const;
+  void applyFaithfulDiscount(Product& product);
 };
 
 #endif  // CUSTOMER_H

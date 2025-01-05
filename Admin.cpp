@@ -2,6 +2,7 @@
 #include <iomanip>
 #include <limits>
 #include <iostream>
+#include <set>
 
 #include "Product.h"
 #include "User.h"
@@ -293,61 +294,87 @@ void Admin::showUnavailableProducts(const std::string& filename) {
  * If the orders file cannot be opened, an error message will be printed to the standard error.
  */
 void Admin::showTopProducts(const std::string& usersFile, const std::string& productsFile) {
-  std::map<std::string, int> productCounts; //map to store product titles and their sales counts
-  std::vector<std::string> Usernames; //vector to store usernames of customers
-  std::ifstream users(usersFile); //open the file containing user information
-  if (!users.is_open()) {
-    std::cerr << "Error: Could not open file " << usersFile << std::endl;
-    return; //exit if the file cannot be opened
-  }
-
-  std::string line; //variable to store each line of the file
-  while (std::getline(users, line)) { //read each line from the users file
-    if (line[line.length() - 1] == '0') { //check if the user is a customer (last character is '0')
-      std::stringstream ss(line); //use stringstream to process the line
-      std::string username; //variable to store the username
-      std::getline(ss, username, ','); //extract the username
-      Usernames.push_back(username); //add the username to the vector
-    }
-  }
-
-  std::vector<std::string>::iterator it = Usernames.begin(); //iterator for customer usernames
-  while (it != Usernames.end()) { //iterate through the usernames
-    string username = *it; //get the current username
-    std::ifstream file("files/order_history/" + username + "_history.txt"); //open the user's order history file
-    if (!file.is_open()) {
-      it = Usernames.erase(it); //remove username if the file cannot be opened
-      continue;
+    std::map<std::string, int> productCartCounts; // map to store product titles and their cart counts
+    std::map<std::string, int> productTotalCounts; // map to store product titles and their total occurrences
+    std::vector<std::string> Usernames; // vector to store usernames of customers
+    std::ifstream users(usersFile); // open the file containing user information
+    if (!users.is_open()) {
+        std::cerr << "Error: Could not open file " << usersFile << std::endl;
+        return; // exit if the file cannot be opened
     }
 
-    //process the order history file
-    while (std::getline(file, line)) { 
-      if (line.find("---CART") != std::string::npos) continue; //skip cart headers
-      if (line.find("Total Cost") != std::string::npos) continue; //skip total cost lines
-      std::stringstream ss(line); //use stringstream to process the line
-      std::string quantity, title; //variables to store product quantity and title
-      std::getline(ss, quantity, ' '); //extract the quantity
-      std::getline(ss, title); //extract the product title
-      productCounts[trim(title)] += std::stoi(quantity); //increment the count for the product
+    std::string line; // variable to store each line of the file
+    while (std::getline(users, line)) { // read each line from the users file
+        if (line[line.length() - 1] == '0') { // check if the user is a customer (last character is '0')
+            std::stringstream ss(line); // use stringstream to process the line
+            std::string username; // variable to store the username
+            std::getline(ss, username, ','); // extract the username
+            Usernames.push_back(username); // add the username to the vector
+        }
     }
-    it = Usernames.erase(it); //remove username after processing
-    file.close(); //close the user's order history file
-  }
 
-  users.close(); //close the users file
-  //convert the map to a vector of pairs for sorting
-  std::vector<std::pair<std::string, int>> sortedProducts(productCounts.begin(),
-                                                          productCounts.end());
-  //sort the products by their sales counts in descending order
-  std::sort(sortedProducts.begin(), sortedProducts.end(),
-            [](auto& a, auto& b) { return a.second > b.second; });
+    for (const auto& username : Usernames) { // iterate through the usernames
+        std::ifstream file("files/order_history/" + username + "_history.txt"); // open the user's order history file
+        if (!file.is_open()) {
+            std::cerr << "Error: Could not open file files/order_history/" << username << "_history.txt" << std::endl;
+            continue;
+        }
 
-  std::cout << "\n--- Top 5 Products ---\n"; //header for the top products
-  for (size_t i = 0; i < std::min<size_t>(5, sortedProducts.size()); ++i) { //display up to 5 products
-    std::cout << sortedProducts[i].first << " (Sold: " << sortedProducts[i].second << ")\n"; //output product title and sales count
-  }
+        std::set<std::string> productsInCart; // set to store unique product titles in the current cart
+        while (std::getline(file, line)) { 
+            if (line.find("---CART") != std::string::npos) {
+                if (!productsInCart.empty()) {
+                    for (const auto& product : productsInCart) {
+                        productCartCounts[product]++; // increment the cart count for each product in the cart
+                    }
+                    productsInCart.clear(); // clear the set for the next cart
+                }
+                continue; // skip cart headers
+            }
+            if (line.find("Total Cost") != std::string::npos) continue; // skip total cost lines
+            std::stringstream ss(line); // use stringstream to process the line
+            std::string quantity, title; // variables to store product quantity and title
+            std::getline(ss, quantity, ' '); // extract the quantity
+            std::getline(ss, title); // extract the product title
+            title = trim(title); // trim the title
+            if (!title.empty()) { // ensure the title is not empty
+                productsInCart.insert(title); // add the product title to the set
+                try {
+                    productTotalCounts[title] += std::stoi(quantity); // increment the total count for the product
+                } catch (const std::invalid_argument& e) {
+                    std::cerr << "Error: Invalid quantity '" << quantity << "' for product '" << title << "' in file " << username << "_history.txt" << std::endl;
+                } catch (const std::out_of_range& e) {
+                    std::cerr << "Error: Quantity out of range '" << quantity << "' for product '" << title << "' in file " << username << "_history.txt" << std::endl;
+                }
+            }
+        }
+        // Process the last cart if any
+        if (!productsInCart.empty()) {
+            for (const auto& product : productsInCart) {
+                productCartCounts[product]++;
+            }
+        }
+        file.close(); // close the user's order history file
+    }
+
+    users.close(); // close the users file
+    // convert the map to a vector of pairs for sorting
+    std::vector<std::pair<std::string, int>> sortedProducts(productCartCounts.begin(), productCartCounts.end());
+    // sort the products by their cart counts in descending order, and by total occurrences if cart counts are equal
+    std::sort(sortedProducts.begin(), sortedProducts.end(), [&](auto& a, auto& b) {
+        if (a.second == b.second) {
+            return productTotalCounts[a.first] > productTotalCounts[b.first];
+        }
+        return a.second > b.second;
+    });
+
+    std::cout << "\n--- Top 5 Products ---\n"; // header for the top products
+    for (size_t i = 0; i < std::min<size_t>(5, sortedProducts.size()); ++i) { // display up to 5 products
+        if (!sortedProducts[i].first.empty()) { // ensure the product title is not empty
+            std::cout << (i + 1) << ". " << sortedProducts[i].first << " (Appeared in " << sortedProducts[i].second << " carts, Total: " << productTotalCounts[sortedProducts[i].first] << ")\n"; // output product title, cart count, and total occurrences
+        }
+    }
 }
-
 
 /**
  * @brief Displays the admin menu and handles user input for various administrative tasks.
@@ -486,10 +513,10 @@ int Admin::displayMenu(const std::string& productsFile, const std::string& categ
         // Edit Product
         std::string title;
         int field;
-        std::cout << "Enter product title: ";
+        std::cout << "Enter product title you wish to edit: ";
         std::cin.ignore();
         std::getline(std::cin, title);
-        std::cout << "Enter field to edit: ";
+        std::cout << "Enter number of field you want to edit: 1.Title 2.Description 3.Category and Subcategory 4.Price 5.Available Kg 6.Nothing: ";
         std::cin >> field;
         if (field == 3) {
           // std::cout << "Enter new category: ";
@@ -510,7 +537,7 @@ int Admin::displayMenu(const std::string& productsFile, const std::string& categ
       case 3: {
         // Remove Product
         std::string title;
-        std::cout << "Enter product title to remove: ";
+        std::cout << "Enter product title you wish to remove: ";
         std::cin.ignore();
         std::getline(std::cin, title);
         remove(title, productsFile);

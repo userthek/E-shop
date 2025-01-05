@@ -5,6 +5,7 @@
 #include <iostream>
 #include <sstream>
 #include <algorithm>
+#include <random>
 
 #include "Cart.h"
 #include "Product.h"
@@ -343,23 +344,14 @@ int Customer::countProductInHistory(const std::string& productTitle, const std::
     return count;
 }
 
+
 /**
- * @brief Handles the checkout process for a customer.
+ * @brief Completes the checkout process for the customer.
+ *
+ * This function handles the checkout process for a customer, including applying discounts,
+ * updating order history, and clearing the cart. It also updates the stock of products in the system.
  * 
- * This function performs the following steps:
- * 1. Checks if the cart is empty. If it is, it prints a message and returns.
- * 2. Constructs filenames for the order history and discount status based on the customer's username.
- * 3. Reads the discount status from the discount file if it exists.
- * 4. Opens the order history file for appending. If it fails, it prints an error message and returns.
- * 5. Reads the last cart number from the order history file to determine the new cart number.
- * 6. Iterates through the items in the cart, applying discounts if applicable, updating the total cost, and writing the order details to the history file.
- * 7. Updates the product stock in the products file.
- * 8. Writes the updated discount statuses back to the discount file.
- * 9. Checks if the customer qualifies for a 30% discount on a random product in a category based on their purchase history.
- * 10. If a discount is earned, writes the discount category to a discount file for the customer's next purchase.
- * 11. Clears the cart and prints the order completion message along with the total cost and file paths for the order history and discount status.
- * 
- * @param productsFile The file path to the products file.
+ * @param productsFile The file path to the products file for updating stock.
  */
 void Customer::checkout(const std::string& productsFile) {
     if (cart.isEmpty()) {
@@ -406,6 +398,19 @@ void Customer::checkout(const std::string& productsFile) {
     }
 
     double totalCost = 0.0;
+    bool faithfulDiscountApplied = false;
+    std::string favoriteProduct;
+
+    if (cartCount > 5 && isFaithful()) {
+        favoriteProduct = getFavoriteProduct();
+        // Check if the faithful discount has already been used
+        std::ifstream faithfulDiscountFile("files/users_data/" + getUsername() + "_faithful_discount.txt");
+        if (faithfulDiscountFile.is_open()) {
+            faithfulDiscountApplied = true;
+            faithfulDiscountFile.close();
+        }
+    }
+
     historyFile << "---CART " << cartCount << " START---\n";
     for (const auto& [title, item] : cart.getItems()) {
         Product& product = const_cast<Product&>(item.first);
@@ -417,7 +422,18 @@ void Customer::checkout(const std::string& productsFile) {
             std::cout << "20% discount applied to " << product.getTitle() << "\n";
             discountStatus[title] = true;
         } else {
-            totalCost += product.getPrice() * quantity;
+            if (!faithfulDiscountApplied && title == favoriteProduct) {
+                double discountedPrice = product.getPrice() * 0.6;
+                totalCost += discountedPrice * quantity;
+                faithfulDiscountApplied = true;
+                std::cout << "40% discount applied to your favorite product: " << favoriteProduct << "\n";
+                //marking the faithful discount as used
+                std::ofstream faithfulDiscountFileOut("files/users_data/" + getUsername() + "_faithful_discount.txt");
+                faithfulDiscountFileOut << "used";
+                faithfulDiscountFileOut.close();
+            } else {
+                totalCost += product.getPrice() * quantity;
+            }
         }
 
         historyFile << quantity << " " << title << "\n";
@@ -568,4 +584,99 @@ bool Customer::deservesDiscount(const string& productCategory, int productQuanti
   }
   file.close();
   return false;
+}
+
+bool Customer::isFaithful() const {
+    std::ifstream historyFile("files/order_history/" + getUsername() + "_history.txt");
+    if (!historyFile.is_open()) {
+        std::cerr << "Error: Could not open file files/order_history/" + getUsername() + "_history.txt\n";
+        return false;
+    }
+
+    int purchaseCount = 0;
+    std::string line;
+    while (std::getline(historyFile, line)) {
+        if (line.find("---CART") != std::string::npos) {
+            purchaseCount++;
+        }
+    }
+    return purchaseCount >= 5;
+}
+
+/**
+ * @brief Retrieves the customer's favorite product based on their order history.
+ *
+ * This function reads the customer's order history from a file and determines
+ * the most frequently ordered product. If there are multiple products with the
+ * same highest frequency, one of them is chosen randomly. This is applied to the 40% discount.
+ *
+ * @return The name of the favorite product, or an empty string if no products
+ *         are found in the order history.
+ *
+ * Logic:
+ * 1. Open the order history file for the customer.
+ * 2. If the file cannot be opened, print an error message and return an empty string.
+ * 3. Read the file line by line, ignoring lines that contain "---CART" or "Total Cost".
+ * 4. For each valid line, extract the quantity and product name, and update the count
+ *    of each product in a map.
+ * 5. Determine the product(s) with the highest count.
+ * 6. If there are multiple products with the highest count, randomly select one.
+ * 7. Return the name of the favorite product.
+ */
+std::string Customer::getFavoriteProduct() const {
+    std::ifstream historyFile("files/order_history/" + getUsername() + "_history.txt");
+    if (!historyFile.is_open()) {
+        std::cerr << "Error: Could not open file files/order_history/" + getUsername() + "_history.txt\n";
+        return "";
+    }
+
+    std::map<std::string, int> productCounts;
+    std::string line;
+    while (std::getline(historyFile, line)) {
+        if (line.find("---CART") == std::string::npos && line.find("Total Cost") == std::string::npos) {
+            std::stringstream ss(line);
+            int quantity;
+            std::string product;
+            ss >> quantity;
+            ss.ignore();
+            std::getline(ss, product);
+            productCounts[product] += quantity;
+        }
+    }
+
+    std::vector<std::string> favorites;
+    int maxCount = 0;
+    for (const auto& [product, count] : productCounts) {
+        if (count > maxCount) {
+            favorites.clear();
+            favorites.push_back(product);
+            maxCount = count;
+        } else if (count == maxCount) {
+            favorites.push_back(product);
+        }
+    }
+
+    if (favorites.empty()) {
+        return "";
+    }
+
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<> dis(0, favorites.size() - 1);
+    return favorites[dis(gen)];
+}
+
+//initially impemented it, but it isnt used in the code. The main logic happens independently in the checkout function
+void Customer::applyFaithfulDiscount(Product& product) {
+    std::ifstream discountFile("files/users_data/" + getUsername() + "_faithful_discount.txt");
+    if (discountFile.is_open()) {
+        std::cerr << "Faithful discount already used.\n";
+        return;
+    }
+
+    double discountedPrice = product.getPrice() * 0.6;
+    product.setDiscount(discountedPrice);
+    std::ofstream discountFileOut("files/users_data/" + getUsername() + "_faithful_discount.txt");
+    discountFileOut << "used";
+    discountFileOut.close();
 }
