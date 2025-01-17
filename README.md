@@ -6,8 +6,6 @@
 και η παροχή εμπειρίας αγορών με προσφορές.
 
 ---
-
-## Προσοχή
 ### Οδηγίες Μεταγλώττισης:
 ```bash
 g++ -o oop24 main.cpp Admin.cpp Customer.cpp Cart.cpp Product.cpp User.cpp
